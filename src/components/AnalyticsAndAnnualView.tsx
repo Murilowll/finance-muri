@@ -28,7 +28,8 @@ export function AnalyticsAndAnnualView({
   expenses,
   onJumpToMonth,
 }: Props) {
-  const initialYear = Number(currentMonthKey.split('-')[0]) || new Date().getFullYear();
+  const initialYear =
+    Number(currentMonthKey.split('-')[0]) || new Date().getFullYear();
   const [year, setYear] = useState<number>(initialYear);
   const [annual, setAnnual] = useState<AnnualOverviewResponse | null>(null);
   const [hoveredTag, setHoveredTag] = useState<ExpenseTag | null>(null);
@@ -37,12 +38,10 @@ export function AnalyticsAndAnnualView({
     void api.getAnnualOverview(year).then(setAnnual);
   }, [year, currentMonthKey, expenses.length, sources.length]);
 
-  // 1. Donut Chart Data: Expenses by Tag in Current Month (excluding Renner invoice if Renner items are also listed? Let's show real salary + card breakdown cleanly: real bills by tag!)
   const rennerSourceIds = new Set(
     sources.filter((s) => s.kind === 'renner_card').map((s) => s.id)
   );
 
-  // Sum by tag across current month (to avoid double counting Renner Invoice + bills inside Renner, if Renner bucket has bills we count real bills + remaining unallocated Renner invoice!)
   const tagTotals = new Map<ExpenseTag, number>();
   const rennerBillsTotal = expenses
     .filter((e) => rennerSourceIds.has(e.sourceId))
@@ -51,7 +50,6 @@ export function AnalyticsAndAnnualView({
   for (const exp of expenses) {
     let val = Number(exp.amount || 0);
     if (exp.isRennerInvoice && rennerBillsTotal > 0) {
-      // Only attribute the unallocated portion + interest fee to "Cartão" so we don't double-count bills already detailed inside Renner!
       val = Math.max(0, val - rennerBillsTotal);
     }
     if (val <= 0) continue;
@@ -63,20 +61,17 @@ export function AnalyticsAndAnnualView({
     .map(([tag, amount]) => ({
       tag,
       label: EXPENSE_TAG_META[tag]?.label || 'Outros',
-      hex: EXPENSE_TAG_META[tag]?.hex || '#94a3b8',
-      pillClass: EXPENSE_TAG_META[tag]?.pillClass || '',
+      hex: EXPENSE_TAG_META[tag]?.hex || '#64748b',
       amount,
     }))
     .sort((a, b) => b.amount - a.amount);
 
   const totalTagAmount = tagSlices.reduce((acc, s) => acc + s.amount, 0);
 
-  // Build SVG Donut segments (circumference of r=58 is 2 * PI * 58 ≈ 364.42)
   const radius = 58;
   const circumference = 2 * Math.PI * radius;
   let accumulatedPct = 0;
 
-  // 2. Bar Chart Data: Per-Source Income vs Expenses in Current Month
   const sourceBars = sources.map((src) => {
     const inc = getSourceTotalIncome(src);
     const out = expenses
@@ -96,7 +91,6 @@ export function AnalyticsAndAnnualView({
     ...sourceBars.map((b) => Math.max(b.income, b.spent))
   );
 
-  // 3. Annual 12-Month Chart & Table Totals
   const months = annual?.months || [];
   const maxAnnualBar = Math.max(
     1,
@@ -112,22 +106,21 @@ export function AnalyticsAndAnnualView({
   const annualSumNet = months.reduce((acc, m) => acc + m.netSurplus, 0);
 
   return (
-    <div className="space-y-10">
-      {/* Top Row: Monthly Charts (Donut by Tag + Bars by Source) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Donut Chart: Gastos por Categoria */}
-        <div className="lg:col-span-5 rounded-xl bg-[#202020] border border-[#2f2f2f] p-5 space-y-4">
+    <div className="space-y-8">
+      {/* Top Row: Monthly Donut + Source Bars */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5 rounded-3xl bg-white border border-[#EAECEF] p-6 shadow-xs space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-white">
-              Para onde vai o dinheiro ({formatMonthLabel(currentMonthKey)})
+            <h3 className="text-base font-extrabold text-[#111318]">
+              Gastos por Tag ({formatMonthLabel(currentMonthKey)})
             </h3>
-            <p className="text-xs text-[#8a8a86]">
-              Distribuição das saídas por Tag / Categoria
+            <p className="text-xs text-[#7A818E]">
+              Distribuição das suas saídas por categoria
             </p>
           </div>
 
           {tagSlices.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#6e6e6e]">
+            <div className="py-10 text-center text-xs text-[#8C93A0]">
               Cadastre despesas no mês para visualizar o gráfico por categoria.
             </div>
           ) : (
@@ -139,11 +132,12 @@ export function AnalyticsAndAnnualView({
                     cy="70"
                     r={radius}
                     fill="transparent"
-                    stroke="#2a2a2a"
+                    stroke="#F1F3F6"
                     strokeWidth="18"
                   />
                   {tagSlices.map((slice) => {
-                    const pct = totalTagAmount > 0 ? slice.amount / totalTagAmount : 0;
+                    const pct =
+                      totalTagAmount > 0 ? slice.amount / totalTagAmount : 0;
                     const dash = pct * circumference;
                     const offset = -accumulatedPct * circumference;
                     accumulatedPct += pct;
@@ -168,10 +162,10 @@ export function AnalyticsAndAnnualView({
                   })}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                  <span className="text-[10px] text-[#8a8a86] uppercase">
+                  <span className="text-[10px] font-bold text-[#8C93A0] uppercase">
                     {hoveredTag ? EXPENSE_TAG_META[hoveredTag].label : 'Total'}
                   </span>
-                  <span className="text-xs font-bold text-white tabular-nums">
+                  <span className="text-xs font-extrabold text-[#111318] tabular-nums">
                     {formatBRL(
                       hoveredTag
                         ? tagTotals.get(hoveredTag) || 0
@@ -181,7 +175,6 @@ export function AnalyticsAndAnnualView({
                 </div>
               </div>
 
-              {/* Legend */}
               <div className="flex-1 w-full space-y-2 text-xs">
                 {tagSlices.map((slice) => {
                   const pct =
@@ -197,14 +190,16 @@ export function AnalyticsAndAnnualView({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: slice.hex }}
                         />
-                        <span className="text-[#d4d4d0] truncate">{slice.label}</span>
+                        <span className="text-[#3A3F4B] font-medium truncate">
+                          {slice.label}
+                        </span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                        <span className="text-[#787774]">{pct}%</span>
-                        <span className="font-medium text-white">
+                        <span className="text-[#8C93A0]">{pct}%</span>
+                        <span className="font-bold text-[#111318]">
                           {formatBRL(slice.amount)}
                         </span>
                       </div>
@@ -216,14 +211,13 @@ export function AnalyticsAndAnnualView({
           )}
         </div>
 
-        {/* Horizontal Bars: Comprometimento por Fonte */}
-        <div className="lg:col-span-7 rounded-xl bg-[#202020] border border-[#2f2f2f] p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-3xl bg-white border border-[#EAECEF] p-6 shadow-xs space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-white">
+            <h3 className="text-base font-extrabold text-[#111318]">
               Recebimento vs. Gasto por Fonte ({formatMonthLabel(currentMonthKey)})
             </h3>
-            <p className="text-xs text-[#8a8a86]">
-              Quanto já foi comprometido em cada salário e no limite da Renner
+            <p className="text-xs text-[#7A818E]">
+              Comprometimento de cada entrada e do limite líquido da Renner
             </p>
           </div>
 
@@ -236,11 +230,18 @@ export function AnalyticsAndAnnualView({
               return (
                 <div key={bar.id} className="space-y-1.5 text-xs tabular-nums">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-white">{bar.title}</span>
-                    <span className="text-[#9b9a97]">
-                      Gasto <strong className="text-[#ebebeb]">{formatBRL(bar.spent)}</strong> de{' '}
-                      {formatBRL(bar.income)} •{' '}
-                      <strong className={over ? 'text-rose-400' : 'text-emerald-400'}>
+                    <span className="font-bold text-[#111318]">{bar.title}</span>
+                    <span className="text-[#6E7480]">
+                      Gasto{' '}
+                      <strong className="text-[#111318]">
+                        {formatBRL(bar.spent)}
+                      </strong>{' '}
+                      de {formatBRL(bar.income)} •{' '}
+                      <strong
+                        className={
+                          over ? 'text-[#EF1D3B]' : 'text-emerald-600'
+                        }
+                      >
                         {over ? 'Faltam ' : 'Sobram '}
                         {formatBRL(Math.abs(bar.left))}
                       </strong>
@@ -248,24 +249,20 @@ export function AnalyticsAndAnnualView({
                   </div>
 
                   <div className="space-y-1">
-                    {/* Income capacity track */}
-                    <div className="w-full h-2 rounded-sm bg-[#161616] overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[#F1F3F6] overflow-hidden">
                       <div
-                        className={`h-full ${
-                          bar.isRenner ? 'bg-rose-500/40' : 'bg-[#2383e2]/50'
-                        }`}
+                        className="h-full bg-[#D5D9E2] rounded-full"
                         style={{ width: `${incWidth}%` }}
                       />
                     </div>
-                    {/* Spent bar */}
-                    <div className="w-full h-2 rounded-sm bg-[#161616] overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[#F1F3F6] overflow-hidden">
                       <div
-                        className={`h-full ${
+                        className={`h-full rounded-full ${
                           over
-                            ? 'bg-rose-500'
+                            ? 'bg-[#EF1D3B]'
                             : bar.isRenner
-                              ? 'bg-rose-400'
-                              : 'bg-emerald-400'
+                              ? 'bg-[#FF6B81]'
+                              : 'bg-[#111318]'
                         }`}
                         style={{ width: `${Math.min(100, spentWidth)}%` }}
                       />
@@ -278,34 +275,33 @@ export function AnalyticsAndAnnualView({
         </div>
       </div>
 
-      {/* Annual 12-Month Visual Chart + Notion Consolidated Table */}
+      {/* Annual 12-Month Section */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-white">
+            <h2 className="text-xl font-extrabold text-[#111318]">
               Visão Anual Consolidada — {year}
             </h2>
-            <p className="text-xs text-[#8a8a86]">
-              Compare os 12 meses lado a lado e veja exatamente em qual mês suas parcelas acabam e sua sobra aumenta.
+            <p className="text-xs text-[#7A818E]">
+              Veja os 12 meses lado a lado e identifique quando suas parcelas terminam.
             </p>
           </div>
 
-          {/* Year Switcher */}
-          <div className="inline-flex items-center bg-[#202020] border border-[#2f2f2f] rounded-md p-0.5">
+          <div className="inline-flex items-center bg-white border border-[#EAECEF] rounded-2xl p-1 shadow-2xs">
             <button
               type="button"
               onClick={() => setYear((y) => y - 1)}
-              className="p-1.5 rounded hover:bg-[#2a2a2a] text-[#9b9a97] hover:text-white cursor-pointer"
+              className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#6E7480] hover:text-[#111318] cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-3 text-xs font-semibold text-white tabular-nums">
+            <span className="px-3 text-xs font-bold text-[#111318] tabular-nums">
               Ano {year}
             </span>
             <button
               type="button"
               onClick={() => setYear((y) => y + 1)}
-              className="p-1.5 rounded hover:bg-[#2a2a2a] text-[#9b9a97] hover:text-white cursor-pointer"
+              className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#6E7480] hover:text-[#111318] cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -313,27 +309,33 @@ export function AnalyticsAndAnnualView({
         </div>
 
         {/* 12-Month Bar Chart */}
-        <div className="rounded-xl bg-[#202020] border border-[#2f2f2f] p-5 space-y-4">
-          <div className="flex items-center justify-between text-xs text-[#9b9a97]">
-            <span className="font-medium text-white">
-              Evolução Mensal: Entradas vs. Saídas ({year})
+        <div className="rounded-3xl bg-white border border-[#EAECEF] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between text-xs text-[#6E7480]">
+            <span className="font-bold text-[#111318]">
+              Entradas Reais vs. Saídas ({year})
             </span>
             <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#2383e2]" />
-                Entradas Reais
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#111318]" />
+                Entradas
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-rose-400" />
-                Saídas nos Salários
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EF1D3B]" />
+                Saídas
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-12 gap-2 items-end h-44 pt-4 border-b border-[#2f2f2f]">
+          <div className="grid grid-cols-12 gap-2 items-end h-44 pt-4 border-b border-[#EEF0F4]">
             {months.map((m, idx) => {
-              const inH = Math.max(4, Math.round((m.realIncome / maxAnnualBar) * 140));
-              const outH = Math.max(4, Math.round((m.totalRealExpenses / maxAnnualBar) * 140));
+              const inH = Math.max(
+                4,
+                Math.round((m.realIncome / maxAnnualBar) * 140)
+              );
+              const outH = Math.max(
+                4,
+                Math.round((m.totalRealExpenses / maxAnnualBar) * 140)
+              );
               const isCurrent = m.monthKey === currentMonthKey;
 
               return (
@@ -346,19 +348,19 @@ export function AnalyticsAndAnnualView({
                 >
                   <div className="flex items-end justify-center gap-1 w-full h-[140px]">
                     <div
-                      className="w-2.5 sm:w-3.5 rounded-t bg-[#2383e2] group-hover:brightness-110 transition-all"
+                      className="w-2.5 sm:w-3.5 rounded-t-md bg-[#111318] group-hover:opacity-80 transition-all"
                       style={{ height: `${inH}px` }}
                     />
                     <div
-                      className="w-2.5 sm:w-3.5 rounded-t bg-rose-400/90 group-hover:brightness-110 transition-all"
+                      className="w-2.5 sm:w-3.5 rounded-t-md bg-[#EF1D3B] group-hover:opacity-80 transition-all"
                       style={{ height: `${outH}px` }}
                     />
                   </div>
                   <span
                     className={`text-[11px] pb-1.5 ${
                       isCurrent
-                        ? 'text-white font-bold underline decoration-[#2383e2] underline-offset-4'
-                        : 'text-[#8a8a86] group-hover:text-white'
+                        ? 'text-[#EF1D3B] font-extrabold'
+                        : 'text-[#7A818E] group-hover:text-[#111318]'
                     }`}
                   >
                     {SHORT_MONTH_NAMES[idx]}
@@ -369,35 +371,33 @@ export function AnalyticsAndAnnualView({
           </div>
         </div>
 
-        {/* 12-Month Notion Consolidated Table */}
-        <div className="overflow-x-auto">
+        {/* 12-Month Consolidated White Table */}
+        <div className="rounded-3xl bg-white border border-[#EAECEF] p-5 shadow-xs overflow-x-auto">
           <table className="w-full table-fixed min-w-[780px] border-collapse text-left text-[13px] tabular-nums">
             <thead>
-              <tr className="border-y border-[#2f2f2f] text-[12px] text-[#9b9a97]">
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] w-[125px]">
+              <tr className="border-y border-[#EAECEF] bg-[#FAFBFC] text-[12px] font-semibold text-[#7A818E]">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] w-[125px]">
                   Mês
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Entradas Reais
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Extras / Freelas
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Contas Fixas
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Parceladas
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Avulsas
                 </th>
-                <th className="py-2 px-2.5 font-normal border-r border-[#2f2f2f] text-right">
+                <th className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right">
                   Total Saídas
                 </th>
-                <th className="py-2 px-2.5 font-normal text-right">
-                  Sobra Livre
-                </th>
+                <th className="py-2.5 px-2.5 text-right">Sobra Livre</th>
               </tr>
             </thead>
             <tbody>
@@ -407,37 +407,41 @@ export function AnalyticsAndAnnualView({
                   <tr
                     key={m.monthKey}
                     onClick={() => onJumpToMonth(m.monthKey)}
-                    className={`border-b border-[#2a2a2a] hover:bg-[#222] cursor-pointer transition-colors ${
-                      isCurrent ? 'bg-[#2383e2]/10' : ''
+                    className={`border-b border-[#EEF0F4] hover:bg-[#F8F9FB] cursor-pointer transition-colors ${
+                      isCurrent ? 'bg-[#FFF5F7]' : ''
                     }`}
                   >
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] font-medium text-white flex items-center justify-between">
-                      <span>
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] font-bold text-[#111318] flex items-center justify-between">
+                      <span className={isCurrent ? 'text-[#EF1D3B]' : ''}>
                         {SHORT_MONTH_NAMES[idx]} {year}
                       </span>
-                      <ArrowUpRight className="w-3 h-3 text-[#666]" />
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#98A0AE]" />
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-[#ebebeb]">
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-[#111318] font-medium">
                       {formatBRL(m.realIncome)}
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-[#9b9a97]">
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-[#6E7480]">
                       {m.extrasIncome > 0 ? formatBRL(m.extrasIncome) : '—'}
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-[#ebebeb]">
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-[#111318]">
                       {formatBRL(m.fixedExpenses)}
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-violet-300">
-                      {m.installmentExpenses > 0 ? formatBRL(m.installmentExpenses) : '—'}
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-violet-700 font-medium">
+                      {m.installmentExpenses > 0
+                        ? formatBRL(m.installmentExpenses)
+                        : '—'}
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-[#9b9a97]">
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-[#6E7480]">
                       {m.singleExpenses > 0 ? formatBRL(m.singleExpenses) : '—'}
                     </td>
-                    <td className="py-2 px-2.5 border-r border-[#2a2a2a] text-right text-[#ebebeb] font-medium">
+                    <td className="py-2.5 px-2.5 border-r border-[#EEF0F4] text-right text-[#111318] font-bold">
                       {formatBRL(m.totalRealExpenses)}
                     </td>
                     <td
-                      className={`py-2 px-2.5 text-right font-semibold ${
-                        m.netSurplus >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      className={`py-2.5 px-2.5 text-right font-extrabold ${
+                        m.netSurplus >= 0
+                          ? 'text-emerald-600'
+                          : 'text-[#EF1D3B]'
                       }`}
                     >
                       {formatBRL(m.netSurplus)}
@@ -447,25 +451,31 @@ export function AnalyticsAndAnnualView({
               })}
             </tbody>
             <tfoot>
-              <tr className="border-t border-[#3a3a3a] font-semibold text-white bg-[#1d1d1d]">
-                <td className="py-2.5 px-2.5 text-xs uppercase tracking-wider text-[#9b9a97]">
+              <tr className="border-t-2 border-[#EAECEF] font-extrabold text-[#111318] bg-[#FAFBFC]">
+                <td className="py-3 px-2.5 text-xs uppercase tracking-wider text-[#6E7480]">
                   Soma {year}
                 </td>
-                <td className="py-2.5 px-2.5 text-right">{formatBRL(annualSumIn)}</td>
-                <td className="py-2.5 px-2.5 text-right text-[#9b9a97]">
+                <td className="py-3 px-2.5 text-right">
+                  {formatBRL(annualSumIn)}
+                </td>
+                <td className="py-3 px-2.5 text-right text-[#6E7480]">
                   {formatBRL(annualSumExtras)}
                 </td>
-                <td className="py-2.5 px-2.5 text-right">{formatBRL(annualSumFixed)}</td>
-                <td className="py-2.5 px-2.5 text-right text-violet-300">
+                <td className="py-3 px-2.5 text-right">
+                  {formatBRL(annualSumFixed)}
+                </td>
+                <td className="py-3 px-2.5 text-right text-violet-700">
                   {formatBRL(annualSumInst)}
                 </td>
-                <td className="py-2.5 px-2.5 text-right text-[#9b9a97]">
+                <td className="py-3 px-2.5 text-right text-[#6E7480]">
                   {formatBRL(annualSumSingle)}
                 </td>
-                <td className="py-2.5 px-2.5 text-right">{formatBRL(annualSumOut)}</td>
+                <td className="py-3 px-2.5 text-right">
+                  {formatBRL(annualSumOut)}
+                </td>
                 <td
-                  className={`py-2.5 px-2.5 text-right ${
-                    annualSumNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  className={`py-3 px-2.5 text-right ${
+                    annualSumNet >= 0 ? 'text-emerald-600' : 'text-[#EF1D3B]'
                   }`}
                 >
                   {formatBRL(annualSumNet)}
@@ -478,4 +488,3 @@ export function AnalyticsAndAnnualView({
     </div>
   );
 }
-

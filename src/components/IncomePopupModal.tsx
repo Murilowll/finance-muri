@@ -30,7 +30,6 @@ export function IncomePopupModal({
   const [received, setReceived] = useState(source.received);
   const [entries, setEntries] = useState<ExtraEntryItem[]>(source.entries || []);
 
-  // Renner card fields
   const [baseLimit, setBaseLimit] = useState(
     String(source.cardConfig?.baseLimit ?? 2400)
   );
@@ -44,7 +43,6 @@ export function IncomePopupModal({
     String(source.cardConfig?.netAvailable ?? 2230)
   );
 
-  // Quick form to catalog Hora Extra / Freela Extra
   const [calcMode, setCalcMode] = useState<'direct' | 'hours'>('direct');
   const [newLabel, setNewLabel] = useState(
     source.kind === 'pj' ? 'Hora Extra' : ''
@@ -57,7 +55,9 @@ export function IncomePopupModal({
   const addEntryItem = () => {
     const computedAmount =
       calcMode === 'hours'
-        ? Math.round(Number(newHours || 0) * parseCurrencyInput(newRate) * 100) / 100
+        ? Math.round(
+            Number(newHours || 0) * parseCurrencyInput(newRate) * 100
+          ) / 100
         : parseCurrencyInput(newAmountStr);
 
     if (computedAmount <= 0) return;
@@ -95,11 +95,12 @@ export function IncomePopupModal({
   const previewTotal = isRenner ? Number(netAvailable || 0) : baseVal + extrasSum;
 
   const handleSave = async () => {
-    // If user typed a value in the quick extra input and clicked Save directly without clicking "+ Incluir", include it automatically!
-    let finalEntries = [...entries];
+    const finalEntries = [...entries];
     const pendingExtraAmt =
       calcMode === 'hours'
-        ? Math.round(Number(newHours || 0) * parseCurrencyInput(newRate) * 100) / 100
+        ? Math.round(
+            Number(newHours || 0) * parseCurrencyInput(newRate) * 100
+          ) / 100
         : parseCurrencyInput(newAmountStr);
 
     if (pendingExtraAmt > 0) {
@@ -140,21 +141,20 @@ export function IncomePopupModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-xl bg-[#202020] border border-[#333] shadow-2xl p-5 space-y-5 text-[#ebebeb] max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-3xl bg-white border border-[#E5E8EE] shadow-2xl p-6 space-y-5 text-[#111318] max-h-[90vh] overflow-y-auto"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#2f2f2f] pb-3">
+        <div className="flex items-center justify-between border-b border-[#EEF0F4] pb-3.5">
           <div>
-            <h3 className="text-base font-semibold text-white">
+            <h3 className="text-base font-extrabold text-[#111318]">
               {isRenner
                 ? 'Configurar Limite Cartão Renner'
                 : `Recebimento & Extras — ${source.title}`}
             </h3>
-            <p className="text-xs text-[#9b9a97]">
+            <p className="text-xs text-[#7A818E]">
               {isRenner
                 ? 'Defina quanto libera limpo no cartão após taxas para pagar outras contas.'
                 : 'Edite o valor fixo ou catalogue horas extras e entradas adicionais deste mês.'}
@@ -163,28 +163,29 @@ export function IncomePopupModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded hover:bg-[#2c2c2c] text-[#9b9a97] hover:text-white cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#7A818E] hover:text-[#111318] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Basic Source Settings */}
         {!isRenner ? (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-1">
-                <label className="block text-xs text-[#9b9a97] mb-1">Nome da Tabela</label>
+              <div>
+                <label className="block text-xs font-semibold text-[#525866] mb-1">
+                  Nome da Tabela
+                </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white outline-none focus:border-[#2383e2]"
+                  className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318] outline-none focus:border-[#EF1D3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#9b9a97] mb-1">
+                <label className="block text-xs font-semibold text-[#525866] mb-1">
                   Salário Fixo Base (R$)
                 </label>
                 <input
@@ -193,19 +194,21 @@ export function IncomePopupModal({
                   value={baseAmountStr}
                   onChange={(e) => setBaseAmountStr(e.target.value)}
                   placeholder="0,00"
-                  className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white outline-none focus:border-[#2383e2] tabular-nums"
+                  className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm font-semibold text-[#111318] outline-none focus:border-[#EF1D3B] tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#9b9a97] mb-1">Dia que cai</label>
+                <label className="block text-xs font-semibold text-[#525866] mb-1">
+                  Dia que cai
+                </label>
                 <input
                   type="number"
                   min={1}
                   max={31}
                   value={defaultDay}
                   onChange={(e) => setDefaultDay(e.target.value)}
-                  className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white outline-none focus:border-[#2383e2]"
+                  className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318] outline-none focus:border-[#EF1D3B]"
                 />
               </div>
             </div>
@@ -213,13 +216,13 @@ export function IncomePopupModal({
             <button
               type="button"
               onClick={() => setReceived((v) => !v)}
-              className="inline-flex items-center gap-2 text-xs text-[#cfcfcf] cursor-pointer"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#3A3F4B] cursor-pointer"
             >
               <span
-                className={`w-4 h-4 rounded-[3px] border flex items-center justify-center ${
+                className={`w-4.5 h-4.5 rounded-[5px] border flex items-center justify-center ${
                   received
                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'border-[#5a5a5a]'
+                    : 'border-[#C5CBD6] bg-white'
                 }`}
               >
                 {received && <Check className="w-3 h-3 stroke-[3]" />}
@@ -227,22 +230,24 @@ export function IncomePopupModal({
               Dinheiro deste mês já caiu na conta
             </button>
 
-            {/* Catalog of Overtime / Freela Items */}
-            <div className="rounded-lg bg-[#191919] border border-[#2f2f2f] p-3.5 space-y-3">
+            {/* Overtime / Freela Catalog */}
+            <div className="rounded-2xl bg-[#F8F9FB] border border-[#EAECEF] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
+                <span className="text-xs font-bold text-[#111318] flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[#EF1D3B]" />
                   {source.kind === 'freelas'
                     ? 'Itens de Freela neste mês'
                     : 'Catálogo de Horas Extras / Adicionais'}
                 </span>
 
-                <div className="flex items-center gap-1 text-[11px] bg-[#222] p-0.5 rounded border border-[#333]">
+                <div className="flex items-center gap-1 text-[11px] bg-white p-0.5 rounded-lg border border-[#E2E5EC]">
                   <button
                     type="button"
                     onClick={() => setCalcMode('direct')}
-                    className={`px-2 py-0.5 rounded cursor-pointer ${
-                      calcMode === 'direct' ? 'bg-[#333] text-white' : 'text-[#888]'
+                    className={`px-2 py-0.5 rounded-md font-medium cursor-pointer ${
+                      calcMode === 'direct'
+                        ? 'bg-[#111318] text-white'
+                        : 'text-[#6E7480]'
                     }`}
                   >
                     Valor R$
@@ -250,8 +255,10 @@ export function IncomePopupModal({
                   <button
                     type="button"
                     onClick={() => setCalcMode('hours')}
-                    className={`px-2 py-0.5 rounded cursor-pointer ${
-                      calcMode === 'hours' ? 'bg-[#333] text-white' : 'text-[#888]'
+                    className={`px-2 py-0.5 rounded-md font-medium cursor-pointer ${
+                      calcMode === 'hours'
+                        ? 'bg-[#111318] text-white'
+                        : 'text-[#6E7480]'
                     }`}
                   >
                     Horas × R$/h
@@ -259,32 +266,31 @@ export function IncomePopupModal({
                 </div>
               </div>
 
-              {/* Existing Cataloged Items */}
               {entries.length > 0 && (
                 <div className="space-y-1.5">
                   {entries.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between rounded bg-[#222] border border-[#2e2e2e] px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between rounded-xl bg-white border border-[#EAECEF] px-3 py-2 text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-medium text-[#ebebeb] truncate">
+                        <span className="font-semibold text-[#111318] truncate">
                           {item.label}
                         </span>
                         {item.isRecurring && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2d2d2d] text-[#9b9a97]">
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#F2F3F6] text-[#6E7480] font-medium">
                             Fixo mensal
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-medium text-emerald-400 tabular-nums">
+                        <span className="font-bold text-emerald-600 tabular-nums">
                           +{formatBRL(item.amount)}
                         </span>
                         <button
                           type="button"
                           onClick={() => removeEntryItem(item.id)}
-                          className="text-[#787774] hover:text-rose-400 cursor-pointer"
+                          className="text-[#98A0AE] hover:text-[#EF1D3B] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -294,8 +300,7 @@ export function IncomePopupModal({
                 </div>
               )}
 
-              {/* Add New Overtime / Extra Item */}
-              <div className="space-y-2 pt-1 border-t border-[#2a2a2a]">
+              <div className="space-y-2 pt-2 border-t border-[#EAECEF]">
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                   <input
                     autoFocus={Boolean(focusExtraOnOpen)}
@@ -307,7 +312,7 @@ export function IncomePopupModal({
                         ? 'Nome do freela (ex: Projeto X)'
                         : 'Descrição (ex: HE Sábado / Deploy)'
                     }
-                    className="sm:col-span-6 rounded bg-[#222] border border-[#363636] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2383e2]"
+                    className="sm:col-span-6 rounded-xl bg-white border border-[#E2E5EC] px-3 py-2 text-xs text-[#111318] outline-none focus:border-[#EF1D3B]"
                   />
 
                   {calcMode === 'direct' ? (
@@ -323,7 +328,7 @@ export function IncomePopupModal({
                         }
                       }}
                       placeholder="Valor R$ (ex: 450)"
-                      className="sm:col-span-4 rounded bg-[#222] border border-[#363636] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2383e2] tabular-nums"
+                      className="sm:col-span-4 rounded-xl bg-white border border-[#E2E5EC] px-3 py-2 text-xs text-[#111318] outline-none focus:border-[#EF1D3B] tabular-nums"
                     />
                   ) : (
                     <>
@@ -333,14 +338,14 @@ export function IncomePopupModal({
                         value={newHours}
                         onChange={(e) => setNewHours(e.target.value)}
                         placeholder="Horas"
-                        className="sm:col-span-2 rounded bg-[#222] border border-[#363636] px-2 py-1.5 text-xs text-white outline-none focus:border-[#2383e2]"
+                        className="sm:col-span-2 rounded-xl bg-white border border-[#E2E5EC] px-2 py-2 text-xs text-[#111318] outline-none focus:border-[#EF1D3B]"
                       />
                       <input
                         type="text"
                         value={newRate}
                         onChange={(e) => setNewRate(e.target.value)}
                         placeholder="R$/h"
-                        className="sm:col-span-2 rounded bg-[#222] border border-[#363636] px-2 py-1.5 text-xs text-white outline-none focus:border-[#2383e2]"
+                        className="sm:col-span-2 rounded-xl bg-white border border-[#E2E5EC] px-2 py-2 text-xs text-[#111318] outline-none focus:border-[#EF1D3B]"
                       />
                     </>
                   )}
@@ -348,19 +353,19 @@ export function IncomePopupModal({
                   <button
                     type="button"
                     onClick={addEntryItem}
-                    className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded bg-[#2c2c2c] hover:bg-[#383838] text-xs font-medium text-white py-1.5 px-2 cursor-pointer"
+                    className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-xl bg-[#111318] hover:bg-[#222630] text-xs font-semibold text-white py-2 px-2 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Incluir
                   </button>
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9b9a97] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#6E7480] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={newRecurring}
                     onChange={(e) => setNewRecurring(e.target.checked)}
-                    className="rounded border-[#444] bg-[#191919]"
+                    className="rounded border-[#C5CBD6]"
                   />
                   Repetir todo mês (deixe desmarcado para hora extra ou freela pontual)
                 </label>
@@ -368,60 +373,68 @@ export function IncomePopupModal({
             </div>
           </>
         ) : (
-          /* Renner Card Settings */
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">Limite Oficial (R$)</label>
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
+                Limite Oficial (R$)
+              </label>
               <input
                 type="number"
                 value={baseLimit}
                 onChange={(e) => setBaseLimit(e.target.value)}
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318]"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">Chorinho Extra (R$)</label>
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
+                Chorinho Extra (R$)
+              </label>
               <input
                 type="number"
                 value={extraLimit}
                 onChange={(e) => setExtraLimit(e.target.value)}
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318]"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">Valor da Fatura (R$)</label>
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
+                Valor da Fatura (R$)
+              </label>
               <input
                 type="number"
                 value={invoiceAmount}
                 onChange={(e) => setInvoiceAmount(e.target.value)}
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-sm text-white"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318]"
               />
             </div>
             <div>
-              <label className="block text-xs text-emerald-400 mb-1">
+              <label className="block text-xs font-semibold text-emerald-700 mb-1">
                 Líquido Disponível p/ Contas (R$)
               </label>
               <input
                 type="number"
                 value={netAvailable}
                 onChange={(e) => setNetAvailable(e.target.value)}
-                className="w-full rounded-md bg-[#191919] border border-emerald-500/40 px-2.5 py-1.5 text-sm text-emerald-300 font-semibold"
+                className="w-full rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-sm text-emerald-800 font-bold"
               />
             </div>
-            <div className="col-span-2 text-xs text-[#9b9a97] pt-1">
+            <div className="col-span-2 text-xs text-[#6E7480] pt-1">
               Juros/taxas do giro:{' '}
-              <strong className="text-rose-400">
-                {formatBRL(Math.max(0, Number(invoiceAmount || 0) - Number(netAvailable || 0)))}
+              <strong className="text-[#EF1D3B]">
+                {formatBRL(
+                  Math.max(0, Number(invoiceAmount || 0) - Number(netAvailable || 0))
+                )}
               </strong>
             </div>
           </div>
         )}
 
-        {/* Footer */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#2f2f2f]">
-          <div className="text-xs text-[#9b9a97]">
+        <div className="flex items-center justify-between pt-3 border-t border-[#EEF0F4]">
+          <div className="text-xs text-[#6E7480]">
             Total disponível no mês:{' '}
-            <strong className="text-white text-sm">{formatBRL(previewTotal)}</strong>
+            <strong className="text-[#111318] text-sm font-extrabold">
+              {formatBRL(previewTotal)}
+            </strong>
           </div>
 
           <div className="flex items-center gap-2">
@@ -429,7 +442,7 @@ export function IncomePopupModal({
               <button
                 type="button"
                 onClick={onDeleteSource}
-                className="px-3 py-1.5 rounded text-xs text-rose-400 hover:bg-rose-950/40 cursor-pointer"
+                className="px-3 py-2 rounded-xl text-xs font-semibold text-[#EF1D3B] hover:bg-[#FFF0F2] cursor-pointer"
               >
                 Excluir tabela
               </button>
@@ -437,14 +450,14 @@ export function IncomePopupModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded bg-[#2c2c2c] hover:bg-[#363636] text-xs text-[#cfcfcf] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#F2F3F6] hover:bg-[#E5E8EE] text-xs font-semibold text-[#3A3F4B] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-4 py-1.5 rounded bg-[#2383e2] hover:bg-[#1d70c2] text-xs font-medium text-white cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#EF1D3B] hover:bg-[#D91632] text-xs font-semibold text-white shadow-sm shadow-[#EF1D3B]/25 cursor-pointer"
             >
               Salvar
             </button>
@@ -454,4 +467,3 @@ export function IncomePopupModal({
     </div>
   );
 }
-

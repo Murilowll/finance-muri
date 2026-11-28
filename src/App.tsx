@@ -9,8 +9,12 @@ import {
   Download,
   ExternalLink,
   Flame,
+  Home,
   LogIn,
   LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PiggyBank,
   Plus,
   Search,
@@ -46,6 +50,7 @@ import {
   getCurrentMonthKey,
   shiftMonthKey,
 } from './lib/format';
+import { DashboardHomeView } from './components/DashboardHomeView';
 import { NotionFinanceTable } from './components/NotionFinanceTable';
 import { IncomePopupModal } from './components/IncomePopupModal';
 import { ExpensePopupModal } from './components/ExpensePopupModal';
@@ -54,7 +59,13 @@ import { RennerSimulatorView } from './components/RennerSimulatorView';
 import { VaultsView } from './components/VaultsView';
 import { AnalyticsAndAnnualView } from './components/AnalyticsAndAnnualView';
 
-type ViewMode = 'tables' | 'analytics' | 'vaults' | 'timeline' | 'renner';
+type ViewMode =
+  | 'overview'
+  | 'tables'
+  | 'vaults'
+  | 'analytics'
+  | 'timeline'
+  | 'renner';
 type StatusFilter = 'all' | 'pending' | 'paid' | 'installment' | 'due_soon';
 
 export function App() {
@@ -64,19 +75,23 @@ export function App() {
   const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>('checking');
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<User | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('tables');
+  const [viewMode, setViewMode] = useState<ViewMode>('overview');
+
+  // Sidebar state (desktop collapsible + mobile drawer)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Quick Filter & Search State
+  // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [tagFilter, setTagFilter] = useState<ExpenseTag | 'all'>('all');
 
-  // Drag & Drop State across tables
+  // Drag & Drop
   const [draggedExpense, setDraggedExpense] = useState<ExpenseItem | null>(null);
 
-  // Pop-up modal states
+  // Modals
   const [incomeModalState, setIncomeModalState] = useState<{
     source: FinanceSourceTable;
     focusExtra: boolean;
@@ -103,12 +118,10 @@ export function App() {
   const loadWorkspace = useCallback(async (targetMonth: string) => {
     setLoading(true);
     try {
-      setCloudError(null);
       const res = await api.getMonth(targetMonth);
       setWorkspace(res);
     } catch (err) {
-      const msg = (err as Error).message || String(err);
-      setCloudError(msg);
+      setCloudError((err as Error).message || String(err));
     } finally {
       setLoading(false);
     }
@@ -267,10 +280,8 @@ export function App() {
   const expenses = workspace?.expenses || [];
   const vaults = workspace?.vaults || [];
 
-  // Global summary (excluding Renner revolving credit from real income)
   const realSources = sources.filter((s) => s.kind !== 'renner_card');
   const realIds = new Set(realSources.map((s) => s.id));
-  const rennerSource = sources.find((s) => s.kind === 'renner_card');
 
   const realIn = realSources.reduce((acc, s) => acc + getSourceTotalIncome(s), 0);
   const realOut = expenses
@@ -278,19 +289,8 @@ export function App() {
     .reduce((acc, e) => acc + Number(e.amount || 0), 0);
   const realNet = realIn - realOut;
 
-  const rennerFree = rennerSource
-    ? getSourceTotalIncome(rennerSource) -
-      expenses
-        .filter((e) => e.sourceId === rennerSource.id)
-        .reduce((acc, e) => acc + Number(e.amount || 0), 0)
-    : 0;
+  const unpaidCount = expenses.filter((e) => !e.paid).length;
 
-  const totalSavedInVaults = vaults.reduce(
-    (acc, v) => acc + Number(v.currentBalance || 0),
-    0
-  );
-
-  // Filter function for table expenses
   const todayDay = new Date().getDate();
   const matchesFilter = (exp: ExpenseItem): boolean => {
     if (searchQuery.trim() !== '') {
@@ -299,9 +299,7 @@ export function App() {
         exp.name.toLowerCase().includes(q) || exp.comment.toLowerCase().includes(q);
       if (!matchText) return false;
     }
-    if (tagFilter !== 'all' && exp.tag !== tagFilter) {
-      return false;
-    }
+    if (tagFilter !== 'all' && exp.tag !== tagFilter) return false;
     if (statusFilter === 'pending' && exp.paid) return false;
     if (statusFilter === 'paid' && !exp.paid) return false;
     if (statusFilter === 'installment' && exp.recurrenceType !== 'installment')
@@ -317,436 +315,530 @@ export function App() {
   const hasActiveFilter =
     searchQuery.trim() !== '' || statusFilter !== 'all' || tagFilter !== 'all';
 
-  return (
-    <div className="min-h-screen bg-[#191919] text-[#ebebeb]">
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-10 space-y-7">
-        {/* Clean Notion Page Header */}
-        <header className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold text-white tracking-tight">
-                Controle Financeiro
-              </h1>
-              {cloudSyncState === 'connected' ? (
-                <span
-                  title="Sincronizado com Cloud Firestore (financia-muri)"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-400"
-                >
-                  <CloudCheck className="w-3.5 h-3.5" />
-                  Firebase Nuvem
-                </span>
-              ) : cloudSyncState === 'setup_needed' ? (
-                <span
-                  title="Ative o Firestore no Console para sincronizar na nuvem"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] text-amber-300"
-                >
-                  <AlertTriangle className="w-3 h-3" />
-                  Modo Local (ativar Firestore)
-                </span>
-              ) : null}
+  const navItems: Array<{
+    key: ViewMode;
+    label: string;
+    icon: typeof Home;
+    badgeDot?: boolean;
+  }> = [
+    { key: 'overview', label: 'Visão Geral', icon: Home },
+    {
+      key: 'tables',
+      label: 'Tabelas & Contas',
+      icon: Table2,
+      badgeDot: unpaidCount > 0,
+    },
+    { key: 'vaults', label: 'Caixinhas', icon: PiggyBank },
+    { key: 'analytics', label: 'Métricas & Anual', icon: BarChart3 },
+    { key: 'timeline', label: 'Cronograma', icon: Calendar },
+    { key: 'renner', label: 'Plano Renner', icon: Flame },
+  ];
+
+  const openQuickNewExpense = () => {
+    const firstSource = sources[0]?.id || '';
+    if (!firstSource) return;
+    setExpenseModalState({ defaultSourceId: firstSource, editingExpense: null });
+  };
+
+  const renderSidebarContent = () => (
+    <div className="flex flex-col justify-between h-full p-5 select-none">
+      <div className="space-y-5">
+        {/* Brand Logo (PAY HOT Inspired) */}
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-xl bg-[#EF1D3B] flex items-center justify-center text-white shadow-sm shadow-[#EF1D3B]/30">
+              <Flame className="w-4 h-4 fill-current" />
             </div>
+            {!sidebarCollapsed && (
+              <span className="text-[19px] font-black italic tracking-tight text-[#111318]">
+                FINANCE<span className="text-[#EF1D3B]">MURI</span>
+              </span>
+            )}
+          </div>
 
-            <div className="flex items-center gap-2">
-              <div className="inline-flex items-center bg-[#202020] border border-[#2f2f2f] rounded-md p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setMonthKey((m) => shiftMonthKey(m, -1))}
-                  className="p-1.5 rounded hover:bg-[#2a2a2a] text-[#9b9a97] hover:text-white cursor-pointer"
-                  title="Mês anterior"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-3 text-xs font-medium text-white min-w-[125px] text-center">
-                  {formatMonthLabel(monthKey)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMonthKey((m) => shiftMonthKey(m, 1))}
-                  className="p-1.5 rounded hover:bg-[#2a2a2a] text-[#9b9a97] hover:text-white cursor-pointer"
-                  title="Próximo mês"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1 rounded-lg text-[#7A818E] hover:text-[#111318]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json"
-                onChange={handleImportBackupFile}
-                className="hidden"
-              />
+        {/* Big Crimson Primary CTA Button */}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            openQuickNewExpense();
+          }}
+          title="Cadastrar nova despesa"
+          className="w-full py-3 px-4 rounded-2xl bg-[#EF1D3B] hover:bg-[#D91632] text-white font-semibold text-sm shadow-md shadow-[#EF1D3B]/25 flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <Plus className="w-4 h-4 stroke-[2.5]" />
+          {!sidebarCollapsed && <span>Nova despesa</span>}
+        </button>
 
+        {/* Menu Navigation Items */}
+        <nav className="space-y-1.5 pt-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = viewMode === item.key;
+
+            return (
               <button
+                key={item.key}
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                title="Importar / Restaurar JSON para o Firebase"
-                className="p-1.5 rounded hover:bg-[#262626] text-[#9b9a97] hover:text-white transition cursor-pointer"
+                onClick={() => {
+                  setViewMode(item.key);
+                  setMobileMenuOpen(false);
+                }}
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`w-full flex items-center gap-3 p-1.5 rounded-2xl transition cursor-pointer ${
+                  active
+                    ? 'bg-[#F2F3F6] text-[#EF1D3B] font-bold'
+                    : 'hover:bg-[#F7F8FA] text-[#22252B] font-medium'
+                } ${sidebarCollapsed ? 'justify-center' : 'pr-3.5'}`}
               >
-                <Upload className="w-4 h-4" />
-              </button>
+                <div
+                  className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${
+                    active
+                      ? 'bg-[#EF1D3B] text-white shadow-sm shadow-[#EF1D3B]/30'
+                      : 'bg-[#F2F3F6] text-[#7A818E]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.badgeDot && !active && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#EF1D3B] ring-2 ring-white" />
+                  )}
+                </div>
 
+                {!sidebarCollapsed && (
+                  <span className="text-[13.5px] truncate">{item.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Bottom Utility Links (Export, Import, Cloud & Auth) */}
+      <div className="space-y-2 pt-4 border-t border-[#EEF0F4]">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          onChange={handleImportBackupFile}
+          className="hidden"
+        />
+
+        {!sidebarCollapsed ? (
+          <>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleExportBackup}
-                title="Baixar backup JSON"
-                className="p-1.5 rounded hover:bg-[#262626] text-[#9b9a97] hover:text-white transition cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-[#F4F5F8] hover:bg-[#EAECEF] text-xs font-semibold text-[#3A3F4B] transition cursor-pointer"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5" />
+                Exportar
               </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-[#F4F5F8] hover:bg-[#EAECEF] text-xs font-semibold text-[#3A3F4B] transition cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Importar
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between px-1 pt-1 text-xs">
+              {cloudSyncState === 'connected' ? (
+                <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                  <CloudCheck className="w-3.5 h-3.5" />
+                  Firebase Nuvem
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Modo Local
+                </span>
+              )}
 
               {authUser ? (
                 <button
                   type="button"
                   onClick={() => void logoutFirebase()}
-                  title={`Conectado como ${authUser.email || 'Google'} — clique para sair`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#222] hover:bg-[#2c2c2c] border border-[#333] text-xs text-[#cfcfcf] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#6E7480] hover:text-[#111318] cursor-pointer"
                 >
-                  <span className="truncate max-w-[110px]">
-                    {authUser.displayName?.split(' ')[0] || authUser.email}
-                  </span>
-                  <LogOut className="w-3.5 h-3.5 text-[#888]" />
+                  Sair
+                  <LogOut className="w-3 h-3" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
-                  title="Entrar com Google (opcional)"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#222] hover:bg-[#2c2c2c] border border-[#333] text-xs text-[#9b9a97] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#6E7480] hover:text-[#111318] font-medium cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Google</span>
+                  Google
                 </button>
               )}
             </div>
-          </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            title="Exportar backup JSON"
+            className="w-full p-2 rounded-xl hover:bg-[#F2F3F6] text-[#6E7480] flex justify-center cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
-          {/* Helpful Setup Callout ONLY if Firestore DB hasn't been created in Console yet */}
-          {cloudSyncState === 'setup_needed' && (
-            <div className="rounded-xl bg-[#221e17] border border-amber-500/35 p-4 space-y-2.5 text-xs text-amber-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-semibold text-sm text-amber-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  Falta apenas 1 clique no Console do Firebase ("financia-muri")
-                </div>
+  return (
+    <div className="min-h-screen bg-[#F5F6F8] text-[#111318] flex">
+      {/* Desktop Left Sidebar */}
+      <aside
+        className={`hidden lg:block shrink-0 bg-white border-r border-[#EAECEF] sticky top-0 h-screen transition-all duration-200 ${
+          sidebarCollapsed ? 'w-[84px]' : 'w-[264px]'
+        }`}
+      >
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Sidebar Overlay */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs lg:hidden"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-[272px] h-full bg-white shadow-2xl"
+          >
+            {renderSidebarContent()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar (Matching Reference Photo Pill Bar) */}
+        <header className="sticky top-0 z-30 bg-[#F5F6F8]/90 backdrop-blur-md px-4 sm:px-8 py-4">
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              {/* Mobile menu trigger */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-2 rounded-xl bg-white border border-[#EAECEF] text-[#111318]"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+
+              {/* Desktop sidebar collapse toggle (like |<- in reference photo) */}
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((v) => !v)}
+                title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+                className="hidden lg:inline-flex p-2 rounded-xl hover:bg-white text-[#6E7480] hover:text-[#111318] transition cursor-pointer"
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+
+              {/* Month Switcher Pill */}
+              <div className="inline-flex items-center bg-white border border-[#EAECEF] rounded-2xl p-1 shadow-2xs">
                 <button
                   type="button"
-                  onClick={async () => {
-                    setLoading(true);
-                    const ok = await api.retryCloudConnection();
-                    if (ok) {
-                      await loadWorkspace(monthKey);
-                    } else {
-                      setLoading(false);
-                    }
-                  }}
-                  className="px-3 py-1 rounded bg-[#2383e2] hover:bg-[#1d70c2] text-white font-medium cursor-pointer"
+                  onClick={() => setMonthKey((m) => shiftMonthKey(m, -1))}
+                  className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#6E7480] hover:text-[#111318] cursor-pointer"
+                  title="Mês anterior"
                 >
-                  Já ativei, sincronizar agora
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-3 text-xs sm:text-sm font-bold text-[#111318] min-w-[130px] text-center">
+                  {formatMonthLabel(monthKey)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMonthKey((m) => shiftMonthKey(m, 1))}
+                  className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#6E7480] hover:text-[#111318] cursor-pointer"
+                  title="Próximo mês"
+                >
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-[#d4d0c8] leading-relaxed">
-                Enquanto isso seus dados continuam salvos localmente sem perder nada! Para ativar a gravação na nuvem:
-              </p>
-              <ol className="list-decimal list-inside space-y-1 text-[#b8b4ac]">
-                <li>
-                  Abra{' '}
-                  <a
-                    href="https://console.firebase.google.com/project/financia-muri/firestore"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline font-medium text-white inline-flex items-center gap-1"
-                  >
-                    Firestore Database do projeto financia-muri
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </li>
-                <li>
-                  Clique em <strong>Criar banco de dados</strong> → escolha a localização (ex: São Paulo) → selecione <strong>Iniciar no modo de teste</strong> → Criar.
-                </li>
-                <li>
-                  Volte aqui e clique em <strong>Já ativei, sincronizar agora</strong>: todas as contas e parcelas que você já cadastrou hoje subirão automaticamente para o Firebase!
-                </li>
-              </ol>
-              {cloudError && cloudError !== 'FIRESTORE_TIMEOUT' && (
-                <p className="text-[11px] text-amber-300/70">Status: {cloudError}</p>
-              )}
             </div>
-          )}
 
-          {/* Quiet Summary Strip */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-[#9b9a97] tabular-nums">
-            <span>
-              Recebimentos Reais:{' '}
-              <strong className="text-[#ebebeb] font-medium">{formatBRL(realIn)}</strong>
-            </span>
-            <span>
-              Saídas nos Salários:{' '}
-              <strong className="text-[#ebebeb] font-medium">{formatBRL(realOut)}</strong>
-            </span>
-            <span>
-              Sobra Livre:{' '}
-              <strong
-                className={`font-semibold ${
-                  realNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {formatBRL(realNet)}
-              </strong>
-            </span>
-            {rennerSource && (
-              <span>
-                Livre no Limite Renner:{' '}
-                <strong
-                  className={`font-medium ${
-                    rennerFree >= 0 ? 'text-[#ebebeb]' : 'text-rose-400'
-                  }`}
-                >
-                  {formatBRL(rennerFree)}
-                </strong>
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setViewMode('vaults')}
-              className="hover:text-white transition cursor-pointer"
-            >
-              Guardado nas Caixinhas:{' '}
-              <strong className="text-teal-400 font-medium">
-                {formatBRL(totalSavedInVaults)}
-              </strong>
-            </button>
-          </div>
-
-          {/* Notion View Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2f2f2f]">
-            <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('tables')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 transition cursor-pointer ${
-                  viewMode === 'tables'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#787774] hover:text-[#ebebeb]'
-                }`}
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                Tabelas
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode('analytics')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 transition cursor-pointer ${
-                  viewMode === 'analytics'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#787774] hover:text-[#ebebeb]'
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-[#2383e2]" />
-                Gráficos & Anual
-              </button>
-
+            {/* Right Top Balance Pill Bar (Directly inspired by reference photo) */}
+            <div className="inline-flex items-center gap-3 bg-[#EDEFF3] rounded-2xl p-1.5 pl-2.5 border border-[#E3E6EC]">
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-xs font-extrabold text-[#111318] shadow-2xs">
+                R$
+              </div>
+              <div className="pr-1 tabular-nums">
+                <span className="block text-[9.5px] font-bold uppercase tracking-wider text-[#7A818E] leading-none">
+                  Disponível
+                </span>
+                <div className="text-xs sm:text-sm font-extrabold text-[#111318] leading-tight mt-0.5">
+                  {formatBRL(realNet)}{' '}
+                  <span className="hidden sm:inline font-medium text-[#7A818E] text-xs">
+                    de {formatBRL(realIn)}
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setViewMode('vaults')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 transition cursor-pointer ${
-                  viewMode === 'vaults'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#787774] hover:text-[#ebebeb]'
-                }`}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#FAFBFD] text-xs font-bold text-[#111318] shadow-2xs transition cursor-pointer"
               >
-                <PiggyBank className="w-3.5 h-3.5 text-emerald-400" />
-                Caixinhas
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode('timeline')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 transition cursor-pointer ${
-                  viewMode === 'timeline'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#787774] hover:text-[#ebebeb]'
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                Ordem das Datas
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode('renner')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 transition cursor-pointer ${
-                  viewMode === 'renner'
-                    ? 'border-white text-white'
-                    : 'border-transparent text-[#787774] hover:text-[#ebebeb]'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5 text-rose-400" />
-                Plano Renner
+                Guardar
               </button>
             </div>
-
-            {viewMode === 'tables' && (
-              <button
-                type="button"
-                onClick={handleAddSourceTable}
-                className="inline-flex items-center gap-1 text-xs text-[#787774] hover:text-[#ebebeb] pb-1 transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Nova tabela
-              </button>
-            )}
           </div>
-
-          {/* Notion Quick Filter & Search Bar */}
-          {viewMode === 'tables' && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    ['all', 'Todas'],
-                    ['pending', 'Só pendentes'],
-                    ['paid', 'Pagas'],
-                    ['installment', 'Parceladas'],
-                    ['due_soon', 'Vencendo logo'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setStatusFilter(key)}
-                    className={`px-2.5 py-1 rounded-md text-xs transition cursor-pointer ${
-                      statusFilter === key
-                        ? 'bg-[#2c2c2c] text-white font-medium border border-[#3f3f3f]'
-                        : 'text-[#8a8a86] hover:text-[#ebebeb] hover:bg-[#222]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-
-                <select
-                  value={tagFilter}
-                  onChange={(e) => setTagFilter(e.target.value as ExpenseTag | 'all')}
-                  className="ml-1 rounded-md bg-[#202020] border border-[#2f2f2f] px-2.5 py-1 text-xs text-[#cfcfcf] outline-none"
-                >
-                  <option value="all">Todas as tags</option>
-                  {ALL_EXPENSE_TAGS.map((t) => (
-                    <option key={t} value={t}>
-                      Tag: {EXPENSE_TAG_META[t].label}
-                    </option>
-                  ))}
-                </select>
-
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setStatusFilter('all');
-                      setTagFilter('all');
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs text-[#2383e2] hover:underline cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                    Limpar filtros
-                  </button>
-                )}
-              </div>
-
-              <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 text-[#6e6e6e] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar conta ou nota..."
-                  className="w-full rounded-md bg-[#202020] border border-[#2f2f2f] pl-8 pr-3 py-1 text-xs text-white placeholder-[#6e6e6e] outline-none focus:border-[#2383e2]"
-                />
-              </div>
-            </div>
-          )}
         </header>
 
-        {/* Body */}
-        {loading && !workspace ? (
-          <div className="py-12 text-sm text-[#787774]">
-            Sincronizando com o Firebase...
-          </div>
-        ) : viewMode === 'tables' ? (
-          <div className="space-y-12">
-            {sources.map((src) => {
-              const rawSourceExpenses = expenses.filter((e) => e.sourceId === src.id);
-              const visibleExpenses = rawSourceExpenses.filter(matchesFilter);
+        {/* Page Body */}
+        <main className="flex-1 px-4 sm:px-8 pb-14 pt-2">
+          <div className="max-w-6xl mx-auto space-y-6">
+            {/* Firebase Setup Banner if Firestore rules still blocked */}
+            {cloudSyncState === 'setup_needed' && (
+              <div className="rounded-3xl bg-white border border-amber-300 p-5 space-y-2.5 text-xs shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-sm text-amber-700">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                    Libere as Regras (Rules) do Firestore no projeto "financia-muri"
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setLoading(true);
+                      const ok = await api.retryCloudConnection();
+                      if (ok) {
+                        await loadWorkspace(monthKey);
+                      } else {
+                        setLoading(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#EF1D3B] hover:bg-[#D91632] text-white font-semibold cursor-pointer"
+                  >
+                    Já publiquei a regra, sincronizar agora
+                  </button>
+                </div>
+                <p className="text-[#525866]">
+                  Enquanto a regra estiver com <code>if false</code>, seus dados continuam salvos localmente. Na aba{' '}
+                  <a
+                    href="https://console.firebase.google.com/project/financia-muri/firestore/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline font-semibold text-[#111318] inline-flex items-center gap-1"
+                  >
+                    Firestore → Rules
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  , troque <code>allow read, write: if false;</code> por{' '}
+                  <code>allow read, write: if true;</code> e clique em <strong>Publish</strong>.
+                </p>
+                {cloudError && cloudError !== 'FIRESTORE_TIMEOUT' && (
+                  <p className="text-[11px] text-[#8C93A0]">Detalhe: {cloudError}</p>
+                )}
+              </div>
+            )}
 
-              return (
-                <NotionFinanceTable
-                  key={src.id}
-                  source={src}
-                  expenses={visibleExpenses}
-                  totalUnfilteredCount={rawSourceExpenses.length}
-                  allSources={sources}
-                  draggedExpense={draggedExpense}
-                  onDragStartExpense={setDraggedExpense}
-                  onDragEndExpense={() => setDraggedExpense(null)}
-                  onDropExpenseOnTable={handleDropExpenseOnTable}
-                  onOpenIncomeModal={(focusExtra = false) =>
-                    setIncomeModalState({ source: src, focusExtra })
-                  }
-                  onOpenNewExpenseModal={() =>
-                    setExpenseModalState({ defaultSourceId: src.id, editingExpense: null })
-                  }
-                  onOpenEditExpenseModal={(exp) =>
-                    setExpenseModalState({ defaultSourceId: src.id, editingExpense: exp })
-                  }
-                  onQuickSaveExpense={handleSaveExpense}
-                  onDeleteExpense={handleDeleteExpense}
-                  onTransferExpense={handleTransferExpense}
-                />
-              );
-            })}
+            {loading && !workspace ? (
+              <div className="py-16 text-center text-sm text-[#7A818E]">
+                Carregando seu painel financeiro...
+              </div>
+            ) : viewMode === 'overview' ? (
+              <DashboardHomeView
+                monthKey={monthKey}
+                sources={sources}
+                expenses={expenses}
+                vaults={vaults}
+                onOpenNewExpense={openQuickNewExpense}
+                onOpenOvertimeOrIncome={(src) =>
+                  setIncomeModalState({ source: src, focusExtra: true })
+                }
+                onNavigateTab={(tab) => setViewMode(tab)}
+                onTogglePaid={async (exp) => {
+                  await handleSaveExpense({ ...exp, paid: !exp.paid });
+                }}
+              />
+            ) : viewMode === 'tables' ? (
+              <div className="space-y-6">
+                {/* Tables Top Toolbar & Filters */}
+                <div className="rounded-3xl bg-white border border-[#EAECEF] p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        ['all', 'Todas'],
+                        ['pending', 'Só pendentes'],
+                        ['paid', 'Pagas'],
+                        ['installment', 'Parceladas'],
+                        ['due_soon', 'Vencendo logo'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStatusFilter(key)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                          statusFilter === key
+                            ? 'bg-[#111318] text-white'
+                            : 'text-[#6E7480] hover:text-[#111318] hover:bg-[#F2F3F6]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+
+                    <select
+                      value={tagFilter}
+                      onChange={(e) =>
+                        setTagFilter(e.target.value as ExpenseTag | 'all')
+                      }
+                      className="ml-1 rounded-xl bg-[#F4F5F8] border border-[#E5E8EE] px-2.5 py-1.5 text-xs font-medium text-[#3A3F4B] outline-none"
+                    >
+                      <option value="all">Todas as tags</option>
+                      {ALL_EXPENSE_TAGS.map((t) => (
+                        <option key={t} value={t}>
+                          Tag: {EXPENSE_TAG_META[t].label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setStatusFilter('all');
+                          setTagFilter('all');
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#EF1D3B] hover:underline cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                        Limpar
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-56">
+                      <Search className="w-3.5 h-3.5 text-[#8C93A0] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Buscar conta ou nota..."
+                        className="w-full rounded-xl bg-[#F4F5F8] border border-[#E5E8EE] pl-8 pr-3 py-1.5 text-xs text-[#111318] placeholder-[#8C93A0] outline-none focus:border-[#EF1D3B]"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddSourceTable}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F5F8] hover:bg-[#EAECEF] text-xs font-semibold text-[#111318] shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Nova tabela
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stacked Source Tables */}
+                <div className="space-y-6">
+                  {sources.map((src) => {
+                    const rawSourceExpenses = expenses.filter(
+                      (e) => e.sourceId === src.id
+                    );
+                    const visibleExpenses = rawSourceExpenses.filter(matchesFilter);
+
+                    return (
+                      <NotionFinanceTable
+                        key={src.id}
+                        source={src}
+                        expenses={visibleExpenses}
+                        totalUnfilteredCount={rawSourceExpenses.length}
+                        allSources={sources}
+                        draggedExpense={draggedExpense}
+                        onDragStartExpense={setDraggedExpense}
+                        onDragEndExpense={() => setDraggedExpense(null)}
+                        onDropExpenseOnTable={handleDropExpenseOnTable}
+                        onOpenIncomeModal={(focusExtra = false) =>
+                          setIncomeModalState({ source: src, focusExtra })
+                        }
+                        onOpenNewExpenseModal={() =>
+                          setExpenseModalState({
+                            defaultSourceId: src.id,
+                            editingExpense: null,
+                          })
+                        }
+                        onOpenEditExpenseModal={(exp) =>
+                          setExpenseModalState({
+                            defaultSourceId: src.id,
+                            editingExpense: exp,
+                          })
+                        }
+                        onQuickSaveExpense={handleSaveExpense}
+                        onDeleteExpense={handleDeleteExpense}
+                        onTransferExpense={handleTransferExpense}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : viewMode === 'analytics' ? (
+              <AnalyticsAndAnnualView
+                currentMonthKey={monthKey}
+                sources={sources}
+                expenses={expenses}
+                onJumpToMonth={(targetMonth) => {
+                  setMonthKey(targetMonth);
+                  setViewMode('tables');
+                }}
+              />
+            ) : viewMode === 'vaults' ? (
+              <VaultsView
+                monthKey={monthKey}
+                vaults={vaults}
+                sources={sources}
+                monthlyRealSurplus={realNet}
+                onSaveVault={handleSaveVault}
+                onAddTransaction={handleAddVaultTransaction}
+                onDeleteVault={handleDeleteVault}
+              />
+            ) : viewMode === 'timeline' ? (
+              <TimelineView
+                sources={sources}
+                expenses={expenses}
+                onTogglePaid={async (exp) => {
+                  await handleSaveExpense({ ...exp, paid: !exp.paid });
+                }}
+              />
+            ) : (
+              <RennerSimulatorView
+                sources={sources}
+                expenses={expenses}
+                settings={workspace?.simulatorSettings || { monthlyReduction: 800 }}
+                onSaveSettings={handleSaveSimulator}
+                onApplyTargetToRennerSource={handleApplyRennerTarget}
+              />
+            )}
           </div>
-        ) : viewMode === 'analytics' ? (
-          <AnalyticsAndAnnualView
-            currentMonthKey={monthKey}
-            sources={sources}
-            expenses={expenses}
-            onJumpToMonth={(targetMonth) => {
-              setMonthKey(targetMonth);
-              setViewMode('tables');
-            }}
-          />
-        ) : viewMode === 'vaults' ? (
-          <VaultsView
-            monthKey={monthKey}
-            vaults={vaults}
-            sources={sources}
-            monthlyRealSurplus={realNet}
-            onSaveVault={handleSaveVault}
-            onAddTransaction={handleAddVaultTransaction}
-            onDeleteVault={handleDeleteVault}
-          />
-        ) : viewMode === 'timeline' ? (
-          <TimelineView
-            sources={sources}
-            expenses={expenses}
-            onTogglePaid={async (exp) => {
-              await handleSaveExpense({ ...exp, paid: !exp.paid });
-            }}
-          />
-        ) : (
-          <RennerSimulatorView
-            sources={sources}
-            expenses={expenses}
-            settings={workspace?.simulatorSettings || { monthlyReduction: 800 }}
-            onSaveSettings={handleSaveSimulator}
-            onApplyTargetToRennerSource={handleApplyRennerTarget}
-          />
-        )}
+        </main>
       </div>
 
-      {/* Pop-up: Recebimento & Catálogo de Hora Extra / Freelas */}
+      {/* Modals */}
       {incomeModalState && (
         <IncomePopupModal
           source={incomeModalState.source}
@@ -769,7 +861,6 @@ export function App() {
         />
       )}
 
-      {/* Pop-up: Cadastrar / Editar Despesa & Parcelas */}
       {expenseModalState && (
         <ExpensePopupModal
           monthKey={monthKey}

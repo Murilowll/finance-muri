@@ -87,53 +87,53 @@ export const EXPENSE_TAG_META: Record<
 > = {
   moradia: {
     label: 'Moradia',
-    pillClass: 'bg-sky-500/15 text-sky-300 border-sky-500/25',
-    hex: '#38bdf8',
+    pillClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    hex: '#0284c7',
   },
   cartao: {
     label: 'Cartão',
-    pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/25',
-    hex: '#fb7185',
+    pillClass: 'bg-[#FFF0F2] text-[#D91632] border-[#FECDD3]',
+    hex: '#EF1D3B',
   },
   contas: {
     label: 'Contas Fixas',
-    pillClass: 'bg-amber-500/15 text-amber-300 border-amber-500/25',
-    hex: '#fbbf24',
+    pillClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    hex: '#d97706',
   },
   mercado: {
     label: 'Mercado',
-    pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25',
-    hex: '#34d399',
+    pillClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    hex: '#059669',
   },
   educacao: {
     label: 'Educação',
-    pillClass: 'bg-violet-500/15 text-violet-300 border-violet-500/25',
-    hex: '#a78bfa',
+    pillClass: 'bg-violet-50 text-violet-700 border-violet-200',
+    hex: '#7c3aed',
   },
   assinatura: {
     label: 'Assinatura',
-    pillClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25',
-    hex: '#22d3ee',
+    pillClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    hex: '#0891b2',
   },
   imposto_pj: {
     label: 'Imposto PJ',
-    pillClass: 'bg-orange-500/15 text-orange-300 border-orange-500/25',
-    hex: '#fb923c',
+    pillClass: 'bg-orange-50 text-orange-700 border-orange-200',
+    hex: '#ea580c',
   },
   reserva: {
     label: 'Reserva',
-    pillClass: 'bg-teal-500/15 text-teal-300 border-teal-500/25',
-    hex: '#2dd4bf',
+    pillClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    hex: '#0d9488',
   },
   lazer: {
     label: 'Lazer',
-    pillClass: 'bg-pink-500/15 text-pink-300 border-pink-500/25',
-    hex: '#f472b6',
+    pillClass: 'bg-pink-50 text-pink-700 border-pink-200',
+    hex: '#db2777',
   },
   outros: {
     label: 'Outros',
-    pillClass: 'bg-[#2c2c2c] text-[#b4b4b0] border-[#3d3d3d]',
-    hex: '#94a3b8',
+    pillClass: 'bg-[#F2F3F6] text-[#525866] border-[#E2E5EC]',
+    hex: '#64748b',
   },
 };
 

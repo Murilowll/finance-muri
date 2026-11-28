@@ -96,30 +96,31 @@ export function ExpensePopupModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-xl bg-[#202020] border border-[#333] shadow-2xl p-5 space-y-4 text-[#ebebeb] max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md rounded-3xl bg-white border border-[#E5E8EE] shadow-2xl p-6 space-y-4 text-[#111318] max-h-[90vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between border-b border-[#2f2f2f] pb-3">
-          <h3 className="text-base font-semibold text-white">
+        <div className="flex items-center justify-between border-b border-[#EEF0F4] pb-3.5">
+          <h3 className="text-base font-extrabold text-[#111318]">
             {editingExpense ? 'Editar Despesa' : 'Nova Despesa'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded hover:bg-[#2c2c2c] text-[#9b9a97] hover:text-white cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-[#F2F3F6] text-[#7A818E] hover:text-[#111318] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="space-y-3.5">
-          {/* Nome da Conta */}
           <div>
-            <label className="block text-xs text-[#9b9a97] mb-1">Nome da conta</label>
+            <label className="block text-xs font-semibold text-[#525866] mb-1">
+              Nome da conta
+            </label>
             <input
               autoFocus
               required
@@ -127,14 +128,13 @@ export function ExpensePopupModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: Mercado Pago, PUCRS, Internet, Notebook..."
-              className="w-full rounded-md bg-[#191919] border border-[#363636] px-3 py-2 text-sm text-white outline-none focus:border-[#2383e2]"
+              className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm font-medium text-[#111318] outline-none focus:border-[#EF1D3B]"
             />
           </div>
 
-          {/* Valor & Vencimento */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs text-[#9b9a97] mb-1">
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
                 Valor neste mês (R$)
               </label>
               <input
@@ -143,12 +143,14 @@ export function ExpensePopupModal({
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
                 placeholder="Ex: 350,00"
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-3 py-2 text-sm text-white outline-none focus:border-[#2383e2] tabular-nums"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm font-semibold text-[#111318] outline-none focus:border-[#EF1D3B] tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">Dia Venc.</label>
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
+                Dia Venc.
+              </label>
               <input
                 type="number"
                 min={1}
@@ -156,14 +158,13 @@ export function ExpensePopupModal({
                 value={dueDayStr}
                 onChange={(e) => setDueDayStr(e.target.value)}
                 placeholder="10"
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-3 py-2 text-sm text-white outline-none focus:border-[#2383e2]"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-sm text-[#111318] outline-none focus:border-[#EF1D3B]"
               />
             </div>
           </div>
 
-          {/* Tag Colorida Estilo Notion */}
           <div>
-            <label className="block text-xs text-[#9b9a97] mb-1.5">
+            <label className="block text-xs font-semibold text-[#525866] mb-1.5">
               Tag / Categoria
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -175,10 +176,10 @@ export function ExpensePopupModal({
                     key={t}
                     type="button"
                     onClick={() => setTag(t)}
-                    className={`px-2 py-0.5 rounded border text-xs transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs transition cursor-pointer ${
                       active
-                        ? `${meta.pillClass} ring-1 ring-white/40 font-medium`
-                        : 'bg-[#191919] border-[#303030] text-[#888] hover:text-[#cfcfcf]'
+                        ? `${meta.pillClass} ring-2 ring-[#EF1D3B]/30 font-semibold`
+                        : 'bg-[#F6F7F9] border-[#E5E8EE] text-[#6E7480] hover:text-[#111318]'
                     }`}
                   >
                     {meta.label}
@@ -188,10 +189,9 @@ export function ExpensePopupModal({
             </div>
           </div>
 
-          {/* Comentário & Fonte */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
                 Comentário (opcional)
               </label>
               <input
@@ -199,18 +199,18 @@ export function ExpensePopupModal({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Ex: Boleto / Cartão X"
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-3 py-1.5 text-xs text-white outline-none focus:border-[#2383e2]"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-3 py-2 text-xs text-[#111318] outline-none focus:border-[#EF1D3B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-[#9b9a97] mb-1">
+              <label className="block text-xs font-semibold text-[#525866] mb-1">
                 Pagar com qual entrada?
               </label>
               <select
                 value={sourceId}
                 onChange={(e) => setSourceId(e.target.value)}
-                className="w-full rounded-md bg-[#191919] border border-[#363636] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2383e2]"
+                className="w-full rounded-xl bg-[#F6F7F9] border border-[#E2E5EC] px-2.5 py-2 text-xs font-medium text-[#111318] outline-none focus:border-[#EF1D3B]"
               >
                 {sources
                   .filter(
@@ -225,31 +225,30 @@ export function ExpensePopupModal({
             </div>
           </div>
 
-          {/* Recurrence / Installment Selector */}
           <div className="space-y-2.5 pt-1">
-            <label className="block text-xs text-[#9b9a97]">
+            <label className="block text-xs font-semibold text-[#525866]">
               Repetição / Parcelamento
             </label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setRecurrenceType('single')}
-                className={`py-2 px-2 rounded-md border text-xs font-medium transition cursor-pointer ${
+                className={`py-2 px-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                   recurrenceType === 'single'
-                    ? 'bg-[#2383e2]/20 border-[#2383e2] text-white'
-                    : 'bg-[#191919] border-[#333] text-[#9b9a97] hover:text-white'
+                    ? 'bg-[#FFF0F2] border-[#EF1D3B] text-[#EF1D3B]'
+                    : 'bg-[#F6F7F9] border-[#E5E8EE] text-[#6E7480] hover:text-[#111318]'
                 }`}
               >
-                Única (só este mês)
+                Única
               </button>
 
               <button
                 type="button"
                 onClick={() => setRecurrenceType('fixed')}
-                className={`py-2 px-2 rounded-md border text-xs font-medium transition flex items-center justify-center gap-1 cursor-pointer ${
+                className={`py-2 px-2 rounded-xl border text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer ${
                   recurrenceType === 'fixed'
-                    ? 'bg-[#2383e2]/20 border-[#2383e2] text-white'
-                    : 'bg-[#191919] border-[#333] text-[#9b9a97] hover:text-white'
+                    ? 'bg-[#FFF0F2] border-[#EF1D3B] text-[#EF1D3B]'
+                    : 'bg-[#F6F7F9] border-[#E5E8EE] text-[#6E7480] hover:text-[#111318]'
                 }`}
               >
                 <Repeat className="w-3 h-3" />
@@ -259,10 +258,10 @@ export function ExpensePopupModal({
               <button
                 type="button"
                 onClick={() => setRecurrenceType('installment')}
-                className={`py-2 px-2 rounded-md border text-xs font-medium transition flex items-center justify-center gap-1 cursor-pointer ${
+                className={`py-2 px-2 rounded-xl border text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer ${
                   recurrenceType === 'installment'
-                    ? 'bg-[#2383e2]/20 border-[#2383e2] text-white'
-                    : 'bg-[#191919] border-[#333] text-[#9b9a97] hover:text-white'
+                    ? 'bg-[#FFF0F2] border-[#EF1D3B] text-[#EF1D3B]'
+                    : 'bg-[#F6F7F9] border-[#E5E8EE] text-[#6E7480] hover:text-[#111318]'
                 }`}
               >
                 <CalendarRange className="w-3 h-3" />
@@ -271,10 +270,10 @@ export function ExpensePopupModal({
             </div>
 
             {recurrenceType === 'installment' && (
-              <div className="rounded-lg bg-[#191919] border border-[#2f2f2f] p-3 space-y-2.5">
+              <div className="rounded-2xl bg-[#F8F9FB] border border-[#EAECEF] p-3.5 space-y-2.5">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-[#9b9a97] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                       Parcela neste mês
                     </label>
                     <input
@@ -283,11 +282,11 @@ export function ExpensePopupModal({
                       max={120}
                       value={installmentCurrent}
                       onChange={(e) => setInstallmentCurrent(e.target.value)}
-                      className="w-full rounded bg-[#222] border border-[#363636] px-2.5 py-1.5 text-sm text-white"
+                      className="w-full rounded-xl bg-white border border-[#E2E5EC] px-2.5 py-1.5 text-sm font-semibold text-[#111318]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#9b9a97] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                       Total de parcelas
                     </label>
                     <input
@@ -296,13 +295,13 @@ export function ExpensePopupModal({
                       max={120}
                       value={installmentTotal}
                       onChange={(e) => setInstallmentTotal(e.target.value)}
-                      className="w-full rounded bg-[#222] border border-[#363636] px-2.5 py-1.5 text-sm text-white"
+                      className="w-full rounded-xl bg-white border border-[#E2E5EC] px-2.5 py-1.5 text-sm font-semibold text-[#111318]"
                     />
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[#b4b4b0] flex items-start gap-1.5 leading-relaxed">
-                  <Sparkles className="w-3.5 h-3.5 text-[#2383e2] shrink-0 mt-0.5" />
+                <p className="text-[11px] text-[#525866] flex items-start gap-1.5 leading-relaxed">
+                  <Sparkles className="w-3.5 h-3.5 text-[#EF1D3B] shrink-0 mt-0.5" />
                   <span>
                     {futureCount > 0 ? (
                       <>
@@ -325,15 +324,16 @@ export function ExpensePopupModal({
             )}
           </div>
 
-          {/* Paid Checkbox */}
           <button
             type="button"
             onClick={() => setPaid((v) => !v)}
-            className="inline-flex items-center gap-2 text-xs text-[#cfcfcf] pt-1 cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#3A3F4B] pt-1 cursor-pointer"
           >
             <span
-              className={`w-4 h-4 rounded-[3px] border flex items-center justify-center ${
-                paid ? 'bg-[#2383e2] border-[#2383e2] text-white' : 'border-[#5a5a5a]'
+              className={`w-4.5 h-4.5 rounded-[5px] border flex items-center justify-center ${
+                paid
+                  ? 'bg-[#EF1D3B] border-[#EF1D3B] text-white'
+                  : 'border-[#C5CBD6] bg-white'
               }`}
             >
               {paid && <Check className="w-3 h-3 stroke-[3]" />}
@@ -342,17 +342,17 @@ export function ExpensePopupModal({
           </button>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-[#2f2f2f]">
+        <div className="flex justify-end gap-2 pt-3 border-t border-[#EEF0F4]">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded bg-[#2c2c2c] hover:bg-[#363636] text-xs text-[#cfcfcf] cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#F2F3F6] hover:bg-[#E5E8EE] text-xs font-semibold text-[#3A3F4B] cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="px-4 py-1.5 rounded bg-[#2383e2] hover:bg-[#1d70c2] text-xs font-medium text-white cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-[#EF1D3B] hover:bg-[#D91632] text-xs font-semibold text-white shadow-sm shadow-[#EF1D3B]/25 cursor-pointer"
           >
             {editingExpense ? 'Salvar Alterações' : 'Cadastrar Despesa'}
           </button>
