@@ -60,3 +60,4 @@ export async function logoutFirebase(): Promise<void> {
 export function subscribeAuthUser(callback: (user: User | null) => void): () => void {
   return onAuthStateChanged(firebaseAuth, callback);
 }
+
