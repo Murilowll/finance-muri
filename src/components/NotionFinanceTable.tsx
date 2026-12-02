@@ -306,23 +306,8 @@ export function NotionFinanceTable({
           )}
         </div>
 
-        {/* Right Side: Balance + Crimson CTA */}
+        {/* Right Side: Crimson CTA */}
         <div className="flex items-center gap-3 ml-auto">
-          <span className="text-xs text-[#6E7480] tabular-nums bg-[#F7F8FA] px-3 py-1.5 rounded-xl border border-[#EAECEF]">
-            {isRenner ? 'Livre no limite: ' : 'Sobra: '}
-            <strong
-              className={`font-bold ${
-                balanceLeft < -0.01
-                  ? 'text-[#EF1D3B]'
-                  : balanceLeft > 0.01
-                    ? 'text-emerald-600'
-                    : 'text-[#111318]'
-              }`}
-            >
-              {formatBRL(balanceLeft)}
-            </strong>
-          </span>
-
           <button
             type="button"
             onClick={onOpenNewExpenseModal}
@@ -765,25 +750,24 @@ export function NotionFinanceTable({
             </tr>
           </tbody>
 
-          {/* Footer Summary */}
+          {/* Footer Summary: Only Remaining Balance */}
           <tfoot>
-            <tr className="text-[13px] tabular-nums text-[#6E7480]">
-              <td />
-              <td colSpan={4} className="pt-3 pb-1 px-2.5 whitespace-nowrap">
-                <span>
-                  Recebido:{' '}
-                  <strong className="text-[#111318] font-bold">
-                    {formatBRL(totalIncome)}
-                  </strong>
-                </span>
-              </td>
-              <td colSpan={2} className="pt-3 pb-1 px-2 text-right whitespace-nowrap">
+            <tr className="text-[13.5px] tabular-nums">
+              <td colSpan={7} className="pt-3.5 pb-1 px-2 text-right whitespace-nowrap">
                 <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#8C93A0]">
-                  Total Saídas
+                  {isRenner ? 'Livre no limite' : 'Sobra'}
                 </span>
               </td>
-              <td className="pt-3 pb-1 px-2.5 text-right font-extrabold text-[#111318] whitespace-nowrap">
-                {formatBRL(totalExpenses)}
+              <td
+                className={`pt-3.5 pb-1 px-2.5 text-right font-extrabold whitespace-nowrap ${
+                  balanceLeft < -0.01
+                    ? 'text-[#EF1D3B]'
+                    : balanceLeft > 0.01
+                      ? 'text-emerald-600'
+                      : 'text-[#111318]'
+                }`}
+              >
+                {formatBRL(balanceLeft)}
               </td>
               <td />
             </tr>

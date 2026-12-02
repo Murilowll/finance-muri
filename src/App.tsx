@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Flame,
   Home,
+  ListFilter,
   LogIn,
   LogOut,
   Menu,
@@ -17,7 +18,6 @@ import {
   PanelLeftOpen,
   PiggyBank,
   Plus,
-  Search,
   Table2,
   Upload,
   X,
@@ -25,7 +25,6 @@ import {
 import type { User } from 'firebase/auth';
 import type {
   ExpenseItem,
-  ExpenseTag,
   FinanceSourceTable,
   MonthWorkspaceResponse,
   RennerSimulatorSettings,
@@ -43,8 +42,6 @@ import {
   subscribeAuthUser,
 } from './lib/firebase';
 import {
-  ALL_EXPENSE_TAGS,
-  EXPENSE_TAG_META,
   formatBRL,
   formatMonthLabel,
   getCurrentMonthKey,
@@ -58,15 +55,16 @@ import { TimelineView } from './components/TimelineView';
 import { RennerSimulatorView } from './components/RennerSimulatorView';
 import { VaultsView } from './components/VaultsView';
 import { AnalyticsAndAnnualView } from './components/AnalyticsAndAnnualView';
+import { AllExpensesTableView } from './components/AllExpensesTableView';
 
 type ViewMode =
   | 'overview'
   | 'tables'
+  | 'all_expenses'
   | 'vaults'
   | 'analytics'
   | 'timeline'
   | 'renner';
-type StatusFilter = 'all' | 'pending' | 'paid' | 'installment' | 'due_soon';
 
 export function App() {
   const [monthKey, setMonthKey] = useState<string>(getCurrentMonthKey());
@@ -82,11 +80,6 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [tagFilter, setTagFilter] = useState<ExpenseTag | 'all'>('all');
 
   // Drag & Drop
   const [draggedExpense, setDraggedExpense] = useState<ExpenseItem | null>(null);
@@ -291,30 +284,6 @@ export function App() {
 
   const unpaidCount = expenses.filter((e) => !e.paid).length;
 
-  const todayDay = new Date().getDate();
-  const matchesFilter = (exp: ExpenseItem): boolean => {
-    if (searchQuery.trim() !== '') {
-      const q = searchQuery.toLowerCase();
-      const matchText =
-        exp.name.toLowerCase().includes(q) || exp.comment.toLowerCase().includes(q);
-      if (!matchText) return false;
-    }
-    if (tagFilter !== 'all' && exp.tag !== tagFilter) return false;
-    if (statusFilter === 'pending' && exp.paid) return false;
-    if (statusFilter === 'paid' && !exp.paid) return false;
-    if (statusFilter === 'installment' && exp.recurrenceType !== 'installment')
-      return false;
-    if (statusFilter === 'due_soon') {
-      if (exp.paid || !exp.dueDay) return false;
-      const diff = exp.dueDay - todayDay;
-      if (diff < -2 || diff > 5) return false;
-    }
-    return true;
-  };
-
-  const hasActiveFilter =
-    searchQuery.trim() !== '' || statusFilter !== 'all' || tagFilter !== 'all';
-
   const navItems: Array<{
     key: ViewMode;
     label: string;
@@ -324,8 +293,13 @@ export function App() {
     { key: 'overview', label: 'Visão Geral', icon: Home },
     {
       key: 'tables',
-      label: 'Tabelas & Contas',
+      label: 'Por Salário',
       icon: Table2,
+    },
+    {
+      key: 'all_expenses',
+      label: 'Todas as Contas',
+      icon: ListFilter,
       badgeDot: unpaidCount > 0,
     },
     { key: 'vaults', label: 'Caixinhas', icon: PiggyBank },
@@ -675,128 +649,83 @@ export function App() {
               />
             ) : viewMode === 'tables' ? (
               <div className="space-y-6">
-                {/* Tables Top Toolbar & Filters */}
-                <div className="rounded-3xl bg-white border border-[#EAECEF] p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        ['all', 'Todas'],
-                        ['pending', 'Só pendentes'],
-                        ['paid', 'Pagas'],
-                        ['installment', 'Parceladas'],
-                        ['due_soon', 'Vencendo logo'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setStatusFilter(key)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                          statusFilter === key
-                            ? 'bg-[#111318] text-white'
-                            : 'text-[#6E7480] hover:text-[#111318] hover:bg-[#F2F3F6]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                {sources.map((src) => {
+                  const sourceExpenses = expenses.filter(
+                    (e) => e.sourceId === src.id
+                  );
 
-                    <select
-                      value={tagFilter}
-                      onChange={(e) =>
-                        setTagFilter(e.target.value as ExpenseTag | 'all')
+                  return (
+                    <NotionFinanceTable
+                      key={src.id}
+                      source={src}
+                      expenses={sourceExpenses}
+                      totalUnfilteredCount={sourceExpenses.length}
+                      allSources={sources}
+                      draggedExpense={draggedExpense}
+                      onDragStartExpense={setDraggedExpense}
+                      onDragEndExpense={() => setDraggedExpense(null)}
+                      onDropExpenseOnTable={handleDropExpenseOnTable}
+                      onOpenIncomeModal={(focusExtra = false) =>
+                        setIncomeModalState({ source: src, focusExtra })
                       }
-                      className="ml-1 rounded-xl bg-[#F4F5F8] border border-[#E5E8EE] px-2.5 py-1.5 text-xs font-medium text-[#3A3F4B] outline-none"
-                    >
-                      <option value="all">Todas as tags</option>
-                      {ALL_EXPENSE_TAGS.map((t) => (
-                        <option key={t} value={t}>
-                          Tag: {EXPENSE_TAG_META[t].label}
-                        </option>
-                      ))}
-                    </select>
+                      onOpenNewExpenseModal={() =>
+                        setExpenseModalState({
+                          defaultSourceId: src.id,
+                          editingExpense: null,
+                        })
+                      }
+                      onOpenEditExpenseModal={(exp) =>
+                        setExpenseModalState({
+                          defaultSourceId: src.id,
+                          editingExpense: exp,
+                        })
+                      }
+                      onQuickSaveExpense={handleSaveExpense}
+                      onDeleteExpense={handleDeleteExpense}
+                      onTransferExpense={handleTransferExpense}
+                    />
+                  );
+                })}
 
-                    {hasActiveFilter && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setStatusFilter('all');
-                          setTagFilter('all');
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#EF1D3B] hover:underline cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                        Limpar
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-56">
-                      <Search className="w-3.5 h-3.5 text-[#8C93A0] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Buscar conta ou nota..."
-                        className="w-full rounded-xl bg-[#F4F5F8] border border-[#E5E8EE] pl-8 pr-3 py-1.5 text-xs text-[#111318] placeholder-[#8C93A0] outline-none focus:border-[#EF1D3B]"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleAddSourceTable}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F5F8] hover:bg-[#EAECEF] text-xs font-semibold text-[#111318] shrink-0 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Nova tabela
-                    </button>
-                  </div>
-                </div>
-
-                {/* Stacked Source Tables */}
-                <div className="space-y-6">
-                  {sources.map((src) => {
-                    const rawSourceExpenses = expenses.filter(
-                      (e) => e.sourceId === src.id
-                    );
-                    const visibleExpenses = rawSourceExpenses.filter(matchesFilter);
-
-                    return (
-                      <NotionFinanceTable
-                        key={src.id}
-                        source={src}
-                        expenses={visibleExpenses}
-                        totalUnfilteredCount={rawSourceExpenses.length}
-                        allSources={sources}
-                        draggedExpense={draggedExpense}
-                        onDragStartExpense={setDraggedExpense}
-                        onDragEndExpense={() => setDraggedExpense(null)}
-                        onDropExpenseOnTable={handleDropExpenseOnTable}
-                        onOpenIncomeModal={(focusExtra = false) =>
-                          setIncomeModalState({ source: src, focusExtra })
-                        }
-                        onOpenNewExpenseModal={() =>
-                          setExpenseModalState({
-                            defaultSourceId: src.id,
-                            editingExpense: null,
-                          })
-                        }
-                        onOpenEditExpenseModal={(exp) =>
-                          setExpenseModalState({
-                            defaultSourceId: src.id,
-                            editingExpense: exp,
-                          })
-                        }
-                        onQuickSaveExpense={handleSaveExpense}
-                        onDeleteExpense={handleDeleteExpense}
-                        onTransferExpense={handleTransferExpense}
-                      />
-                    );
-                  })}
-                </div>
+                <button
+                  type="button"
+                  onClick={handleAddSourceTable}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A818E] hover:text-[#EF1D3B] transition cursor-pointer px-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Adicionar nova tabela de fonte
+                </button>
               </div>
+            ) : viewMode === 'all_expenses' ? (
+              <AllExpensesTableView
+                monthKey={monthKey}
+                sources={sources}
+                expenses={expenses}
+                onOpenNewExpense={(preferredSourceId) => {
+                  const sid = preferredSourceId || sources[0]?.id || '';
+                  if (!sid) return;
+                  setExpenseModalState({
+                    defaultSourceId: sid,
+                    editingExpense: null,
+                  });
+                }}
+                onOpenEditExpense={(exp) =>
+                  setExpenseModalState({
+                    defaultSourceId: exp.sourceId,
+                    editingExpense: exp,
+                  })
+                }
+                onSaveExpense={handleSaveExpense}
+                onChangeExpenseSource={async (expenseId, targetSourceId) => {
+                  const found = expenses.find((e) => e.id === expenseId);
+                  if (!found) return;
+                  await handleSaveExpense({
+                    ...found,
+                    sourceId: targetSourceId,
+                  });
+                }}
+                onDeleteExpense={handleDeleteExpense}
+              />
             ) : viewMode === 'analytics' ? (
               <AnalyticsAndAnnualView
                 currentMonthKey={monthKey}
